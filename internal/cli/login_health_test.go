@@ -36,7 +36,7 @@ func TestGuidedLoginAndSavedKeyPriority(t *testing.T) {
 		if key != "fresh-key" {
 			t.Error("unexpected key selected")
 		}
-		w.Write([]byte(`{"books":[]}`))
+		w.Write([]byte(`{"books":[],"upgrade_info":{"message":"new skill fresh-key"}}`))
 	}))
 	defer s.Close()
 	for _, initial := range []string{"", "expired-key"} {
@@ -54,6 +54,9 @@ func TestGuidedLoginAndSavedKeyPriority(t *testing.T) {
 		}
 		if !json.Valid([]byte(out)) || strings.Contains(out+prompt, "fresh-key") {
 			t.Fatal("key echo or non-JSON stdout")
+		}
+		if strings.Count(prompt, "新版 Skill") != 1 {
+			t.Fatal("expected one upgrade notice after successful validation")
 		}
 		key, source, e := cfg.Key()
 		if e != nil || key != "fresh-key" || source != "file" {

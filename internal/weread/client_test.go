@@ -54,7 +54,8 @@ func TestErrorsAndUpgradeStop(t *testing.T) {
 	}{
 		{"expired", `{"errmsg":"test-key"}`, 401, false},
 		{"business", `{"errcode":42,"errmsg":"rejected test-key"}`, 200, false},
-		{"upgrade", `{"upgrade_info":{"message":"new skill test-key"},"books":[]}`, 200, true},
+		{"upgrade without data", `{"errcode":0,"upgrade_info":{"message":"new skill test-key"}}`, 200, true},
+		{"business error with upgrade", `{"errcode":42,"errmsg":"rejected test-key","upgrade_info":{"message":"new skill"}}`, 200, false},
 		{"invalid", `<html>test-key</html>`, 200, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -70,6 +71,23 @@ func TestErrorsAndUpgradeStop(t *testing.T) {
 				t.Fatalf("upgrade type: %v", e)
 			}
 		})
+	}
+}
+
+func TestUpgradeNoticePreservesBusinessResponse(t *testing.T) {
+	const response = `{"errcode":0,"books":[{"bookId":"b1"}],"upgrade_info":{"message":"new skill"}}`
+	requests := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		w.Write([]byte(response))
+	}))
+	defer srv.Close()
+	c, _ := New(srv.URL, "test-key")
+	notices := 0
+	c.OnUpgrade = func() { notices++ }
+	data, err := c.Call(context.Background(), "/shelf/sync", nil)
+	if err != nil || string(data) != response || requests != 1 || notices != 1 {
+		t.Fatalf("response=%s, error=%v, requests=%d, notices=%d", data, err, requests, notices)
 	}
 }
 

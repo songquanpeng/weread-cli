@@ -2,7 +2,7 @@
 
 使用 Go 实现的微信读书命令行工具，参考 [flomo-cli](https://github.com/songquanpeng/flomo-cli) 的本地优先设计。将书架、个人划线、想法/点评与阅读数据同步至 SQLite，支持离线中文搜索、定时同步和流式导出，便于个人分析及 AI Agent 使用。
 
-接口直接沿用 [Tencent/WeChatReading 官方 skill](https://github.com/Tencent/WeChatReading)：通过 `https://i.weread.qq.com/api/agent/gateway` 发起请求，携带 `WEREAD_API_KEY` 和 `skill_version=1.0.5`。不需要抓取 Cookie。此项目为独立社区工具，并非腾讯官方 CLI。
+接口直接沿用 [Tencent/WeChatReading 官方 skill](https://github.com/Tencent/WeChatReading)：通过 `https://i.weread.qq.com/api/agent/gateway` 发起请求，携带 `WEREAD_API_KEY` 和 `skill_version=1.0.6`。网关的版本升级提示随成功数据返回时，CLI 会继续完成当前操作。不需要抓取 Cookie。此项目为独立社区工具，并非腾讯官方 CLI。
 
 ## 安装
 
@@ -209,4 +209,4 @@ make install    # 将当前源码安装至 GOBIN / GOPATH/bin
 
 主分支及 PR 运行 CI。推送版本标签会测试并构建 macOS、Linux、Windows 的 amd64/arm64 发布包，附 SHA-256 校验文件。
 
-接口来源：[Tencent/WeChatReading](https://github.com/Tencent/WeChatReading)，核对版本 `1.0.5`，源码提交 `d98e66ee60a8c7bcd35da549d0643c4470439643`。官方仓库使用 Apache-2.0；本项目 Go 实现使用 [MIT License](LICENSE)。
+接口来源：[Tencent/WeChatReading](https://github.com/Tencent/WeChatReading)，核对版本 `1.0.6`，源码提交 `61c337269bdaf078615bdd8919ed2592043c142e`。官方仓库使用 Apache-2.0；本项目 Go 实现使用 [MIT License](LICENSE)。

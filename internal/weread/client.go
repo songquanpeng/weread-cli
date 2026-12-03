@@ -17,7 +17,7 @@ import (
 )
 
 const GatewayURL = "https://i.weread.qq.com/api/agent/gateway"
-const SkillVersion = "1.0.5"
+const SkillVersion = "1.0.6"
 
 var allowed = map[string]bool{
 	"/_list": true, "/store/search": true, "/shelf/sync": true, "/user/notebooks": true,
@@ -37,9 +37,10 @@ type Client struct {
 	mu            sync.Mutex
 	last          time.Time
 	Interval      time.Duration
+	OnUpgrade     func()
 }
 
-type UpgradeError struct{ Message string }
+type UpgradeError struct{ API string }
 
 // AuthenticationError distinguishes rejected keys from network/service failures.
 type AuthenticationError struct {
@@ -52,7 +53,7 @@ func (e *AuthenticationError) Error() string {
 }
 
 func (e *UpgradeError) Error() string {
-	return "official skill upgrade required; update weread-cli before syncing: " + e.Message
+	return e.API + ": gateway returned an upgrade notice without data; update weread-cli before retrying"
 }
 
 func New(endpoint, key string) (*Client, error) {
@@ -87,6 +88,20 @@ func wait(ctx context.Context, d time.Duration) error {
 	case <-t.C:
 		return nil
 	}
+}
+
+func (c *Client) VerifyKey(ctx context.Context) error {
+	data, err := c.Call(ctx, "/user/notebooks", map[string]any{"count": 1})
+	if err != nil {
+		return err
+	}
+	var response struct {
+		Books []json.RawMessage `json:"books"`
+	}
+	if err := json.Unmarshal(data, &response); err != nil || response.Books == nil {
+		return errors.New("/user/notebooks: gateway response is missing a valid books array")
+	}
+	return nil
 }
 
 func (c *Client) Call(ctx context.Context, api string, params map[string]any) (json.RawMessage, error) {
@@ -159,17 +174,21 @@ func (c *Client) Call(ctx context.Context, api string, params map[string]any) (j
 		if err := json.Unmarshal(data, &envelope); err != nil || envelope == nil {
 			return nil, fmt.Errorf("%s: invalid gateway JSON object", api)
 		}
-		if upgrade, ok := envelope["upgrade_info"]; ok && string(upgrade) != "null" {
-			var u struct {
-				Message string `json:"message"`
-			}
-			_ = json.Unmarshal(upgrade, &u)
-			return nil, &UpgradeError{Message: c.clean(u.Message)}
-		}
 		if code, ok := envelope["errcode"]; ok && string(code) != "0" && string(code) != `"0"` && string(code) != "null" {
 			var message string
 			_ = json.Unmarshal(envelope["errmsg"], &message)
 			return nil, fmt.Errorf("%s: gateway error %s: %s", api, c.clean(string(code)), c.clean(message))
+		}
+		if upgrade, ok := envelope["upgrade_info"]; ok && string(upgrade) != "null" {
+			delete(envelope, "upgrade_info")
+			delete(envelope, "errcode")
+			delete(envelope, "errmsg")
+			if len(envelope) == 0 {
+				return nil, &UpgradeError{API: api}
+			}
+			if c.OnUpgrade != nil {
+				c.OnUpgrade()
+			}
 		}
 		return json.RawMessage(data), nil
 	}

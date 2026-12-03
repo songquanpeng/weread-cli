@@ -21,7 +21,7 @@ type runtime struct {
 	version                              string
 	latest                               update.Checker
 	home, db, endpoint, format, timezone string
-	json                                 bool
+	json, upgradeNotice                  bool
 	in                                   io.Reader
 	out, errOut                          io.Writer
 }
@@ -53,7 +53,11 @@ func execute(ctx context.Context, r *runtime, args []string) error {
 	f.BoolVar(&r.json, "json", false, "emit stable machine-readable JSON")
 	f.StringVar(&r.timezone, "timezone", "Asia/Shanghai", "IANA timezone used for dates and reading periods")
 	root.AddCommand(r.login(), r.logout(), r.status(), r.sync(), r.search(false), r.search(true), r.get(), r.books(), r.stats(), r.export(), r.schedule(), r.remote(), r.bookView(), r.shelf(), r.reading(), r.api(), r.agentGuide(), r.update(), r.skills())
-	return root.ExecuteContext(ctx)
+	err := root.ExecuteContext(ctx)
+	if err == nil {
+		r.reportUpgradeNotice()
+	}
+	return err
 }
 
 func (r *runtime) cfg() (config.Config, error) { return config.Load(r.home, r.db) }
@@ -76,7 +80,23 @@ func (r *runtime) client() (*weread.Client, error) {
 	if e != nil {
 		return nil, e
 	}
-	return weread.New(r.endpoint, key)
+	return r.gateway(key)
+}
+
+func (r *runtime) gateway(key string) (*weread.Client, error) {
+	client, err := weread.New(r.endpoint, key)
+	if err != nil {
+		return nil, err
+	}
+	client.OnUpgrade = func() { r.upgradeNotice = true }
+	return client, nil
+}
+
+func (r *runtime) reportUpgradeNotice() {
+	if r.upgradeNotice {
+		fmt.Fprintln(r.errOut, "微信读书提示有新版 Skill，可在本次操作结束后更新 weread-cli。")
+		r.upgradeNotice = false
+	}
 }
 func (r *runtime) wantsJSON() bool { return r.json || r.format == "json" }
 func (r *runtime) write(v any) error {

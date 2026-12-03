@@ -49,7 +49,11 @@ func (r *runtime) login() *cobra.Command {
 				return e
 			}
 			if e = r.validateKey(cmd, key); e != nil {
-				return fmt.Errorf("%w; 获取新的 API Key：https://weread.qq.com/r/weread-skills", e)
+				var rejected *weread.AuthenticationError
+				if errors.As(e, &rejected) {
+					return fmt.Errorf("%w; 获取新的 API Key：https://weread.qq.com/r/weread-skills", e)
+				}
+				return e
 			}
 		}
 		if e = cfg.SaveKey(key); e != nil {
@@ -73,12 +77,11 @@ func (r *runtime) login() *cobra.Command {
 }
 
 func (r *runtime) validateKey(cmd *cobra.Command, key string) error {
-	client, e := weread.New(r.endpoint, key)
+	client, e := r.gateway(key)
 	if e != nil {
 		return e
 	}
-	_, e = client.Call(cmd.Context(), "/user/notebooks", map[string]any{"count": 1})
-	return e
+	return client.VerifyKey(cmd.Context())
 }
 
 func (r *runtime) logout() *cobra.Command {
@@ -145,6 +148,9 @@ func (r *runtime) sync() *cobra.Command {
 			}
 			if !watch {
 				return nil
+			}
+			if e == nil {
+				r.reportUpgradeNotice()
 			}
 			t := time.NewTimer(interval)
 			select {

@@ -98,7 +98,7 @@ func (r *runtime) status() *cobra.Command {
 				ctx, cancel := context.WithTimeout(cmd.Context(), 5*time.Second)
 				client, err := r.client()
 				if err == nil {
-					_, err = client.Call(ctx, "/user/notebooks", map[string]any{"count": 1})
+					err = client.VerifyKey(ctx)
 				}
 				cancel()
 				auth.Checked = true
